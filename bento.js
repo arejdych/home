@@ -1,0 +1,109 @@
+(function () {
+  document.documentElement.classList.add('layout-bento-lead');
+
+  // Cursor bubble: over a case study card the pointer becomes a "View" label that follows the mouse.
+  if (!window.matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+  var reduce = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var bubble = null, x = 0, y = 0, cx = 0, cy = 0, raf = 0, card = null;
+
+  function ensure() {
+    if (bubble) return bubble;
+    bubble = document.createElement('div');
+    bubble.className = 'cursor-bubble';
+    bubble.setAttribute('aria-hidden', 'true');
+    bubble.innerHTML = 'View case study<i>→</i>';
+    document.documentElement.appendChild(bubble);
+    return bubble;
+  }
+  function place() {
+    var t = 'translate(' + cx + 'px,' + cy + 'px) translate(-50%,-50%)';
+    bubble.style.transform = t;
+  }
+  function tick() {
+    cx += (x - cx) * (reduce ? 1 : 0.2);
+    cy += (y - cy) * (reduce ? 1 : 0.2);
+    place();
+    raf = (Math.abs(x - cx) + Math.abs(y - cy) > 0.1) ? requestAnimationFrame(tick) : 0;
+  }
+  function move(e) {
+    x = e.clientX; y = e.clientY;
+    if (!raf && bubble) raf = requestAnimationFrame(tick);
+  }
+  function setCard(c, e) {
+    if (c === card) return;
+    card = c;
+    ensure();
+    if (c) {
+      var l = c.closest('.cs').querySelector('.more');
+      bubble.innerHTML = l && l.tagName !== 'A' ? l.textContent : 'View case study<i>→</i>';
+    }
+    if (c) { cx = x = e.clientX; cy = y = e.clientY; place(); }
+    bubble.classList.toggle('on', !!c);
+  }
+  var dot = null, dx = 0, dy = 0, dtx = 0, dty = 0, draf = 0, shown = false;
+  function dtick() {
+    dx += (dtx - dx) * (reduce ? 1 : 0.55);
+    dy += (dty - dy) * (reduce ? 1 : 0.55);
+    dot.style.transform = 'translate(' + dx + 'px,' + dy + 'px) translate(-50%,-50%)';
+    draf = (Math.abs(dtx - dx) + Math.abs(dty - dy) > 0.1) ? requestAnimationFrame(dtick) : 0;
+  }
+  function moveDot(e, hide) {
+    if (!dot) {
+      dot = document.createElement('div');
+      dot.className = 'cursor-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      document.documentElement.appendChild(dot);
+      document.documentElement.classList.add('has-dot');
+    }
+    dtx = e.clientX; dty = e.clientY;
+    if (!shown) { dx = dtx; dy = dty; }
+    var show = !hide;
+    if (show !== shown) { shown = show; dot.classList.toggle('on', show); }
+    if (!draf) draf = requestAnimationFrame(dtick);
+  }
+  document.addEventListener('mouseleave', function () { if (dot) { shown = false; dot.classList.remove('on'); } });
+  document.addEventListener('mousemove', function (e) {
+    var t = e.target.closest ? e.target : e.target.parentElement;
+    moveDot(e, !!(t && t.closest('#work-bento .cell, #work-bento .cx, a, button, select, input, textarea, label, [role=button]')));
+    var c = t && t.closest('#work-bento .cell, #work-bento .cx');
+    var onLink = t && t.closest('#work-bento a');
+    setCard(c && !onLink ? c : null, e);
+    if (card) move(e);
+  }, { passive: true });
+  document.addEventListener('mouseleave', function (e) { setCard(null, e); });
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest && e.target.closest('#work-bento .cell, #work-bento .cx');
+    if (!c || e.target.closest('a')) return;
+    var a = c.closest('.cs').querySelector('a.more');
+    if (a && a.getAttribute('href')) location.href = a.getAttribute('href');
+  });
+})();
+
+(function(){
+  function sync(t){
+    var c=t.closest('.dxc'),p=c.querySelector('.dxprev'),n=c.querySelector('.dxnext');
+    p.disabled=t.scrollLeft<=2;n.disabled=t.scrollLeft>=t.scrollWidth-t.clientWidth-2;
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('.dxprev,.dxnext');
+    if(!b||b.disabled)return;
+    var t=b.closest('.dxc').querySelector('.dxtrack');
+    var k=t.children[1],step=k?k.offsetLeft-t.children[0].offsetLeft:t.clientWidth;
+    t.scrollBy({left:b.classList.contains('dxprev')?-step:step,behavior:'smooth'});
+  });
+  document.addEventListener('scroll',function(e){if(e.target.classList&&e.target.classList.contains('dxtrack'))sync(e.target);},{passive:true,capture:true});
+  window.addEventListener('resize',function(){document.querySelectorAll('.dxtrack').forEach(sync);});
+})();
+(function(){
+  function check(){
+    var vh=window.innerHeight;
+    document.querySelectorAll('#work-bento .dxweb').forEach(function(e){
+      var r=e.getBoundingClientRect(),vis=Math.min(r.bottom,vh)-Math.max(r.top,0),on=vis>r.height*.35;
+      if(on&&!e.dataset.started){e.dataset.started='1';e.getAnimations({subtree:true}).forEach(function(a){a.currentTime=0})}
+      e.classList.toggle('inview',on);
+    });
+  }
+  var t;function q(){cancelAnimationFrame(t);t=requestAnimationFrame(check)}
+  addEventListener('scroll',q,{passive:true});addEventListener('resize',q);addEventListener('load',q);
+  setInterval(check,500);
+})();
